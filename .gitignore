@@ -2,6 +2,7 @@
 
 #settings
 .settings/
+.vscode/
 
 #metadata
 .metadata/
