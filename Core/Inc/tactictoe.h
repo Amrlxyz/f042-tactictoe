@@ -23,8 +23,9 @@ typedef enum {
 
 
 typedef enum {
-    TTT_X = 'X',
-    TTT_O = 'O',
+    TTT_PLAYER_NONE = 0,
+    TTT_PLAYER_X    = 'X',
+    TTT_PLAYER_O    = 'O',
 } TTT_Player;
 
 

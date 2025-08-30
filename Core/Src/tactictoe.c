@@ -34,15 +34,15 @@ uint32_t TTT_PlayMove(TTT_Player player, uint32_t flatIndex){
     // Reduce all other symbols life
     for (int row = 0; row < TTT_NUM_ROW; row++){
         for (int col = 0; col < TTT_NUM_ROW; col++){
-            if (game_board.grid[row][col] > 0 && player == TTT_X)
+            if (game_board.grid[row][col] > 0 && player == TTT_PLAYER_X)
                 game_board.grid[row][col] -= 1;
-            else if (game_board.grid[row][col] < 0 && player == TTT_O)
+            else if (game_board.grid[row][col] < 0 && player == TTT_PLAYER_O)
                 game_board.grid[row][col] += 1;
         }
     }
 
     // Add the new symbol
-    if (player == TTT_X){
+    if (player == TTT_PLAYER_X){
         game_board.flat[flatIndex] = TTT_SYM_X3;
     } else {
         game_board.flat[flatIndex] = TTT_SYM_O3;
@@ -93,9 +93,9 @@ TTT_Player TTT_CheckWinner(void){
 
         // Return the results
         if (x_not_win_hzt == 0 || x_not_win_vrt == 0){
-            return TTT_X;
+            return TTT_PLAYER_X;
         } else if (o_not_win_hzt == 0 || o_not_win_vrt == 0){
-            return TTT_O;
+            return TTT_PLAYER_O;
         }
     }
 
@@ -103,24 +103,24 @@ TTT_Player TTT_CheckWinner(void){
     if (game_board.grid[0][0] < 0 &&
         game_board.grid[1][1] < 0 &&
         game_board.grid[2][2] < 0)
-        return TTT_O;
+        return TTT_PLAYER_O;
     else if (game_board.grid[0][0] > 0 &&
              game_board.grid[1][1] > 0 &&
              game_board.grid[2][2] > 0)
-        return TTT_X;
+        return TTT_PLAYER_X;
 
     // Check anti-diagonal (top-right to bottom-left)
     if (game_board.grid[0][2] < 0 &&
         game_board.grid[1][1] < 0 &&
         game_board.grid[2][0] < 0)
-        return TTT_O;
+        return TTT_PLAYER_O;
     else if (game_board.grid[0][2] > 0 &&
              game_board.grid[1][1] > 0 &&
              game_board.grid[2][0] > 0)
-        return TTT_X;
+        return TTT_PLAYER_X;
 
-    // No one won
-    return 0;
+    // No one won (Return 0)
+    return TTT_PLAYER_NONE;
 }
 
 

@@ -18,22 +18,16 @@
 #define SK6805_BITS_PER_LED     24 // Bit order: G7...G0 R7...R0 B7...B0
 #define SK6805_DMA_BUF_LEN      ((SK6805_BITS_PER_LED * SK6805_NUM_LED) + SK6805_RST_PERIOD * 2) // in bits
 
-
 const uint8_t SK6805_SYM_X[] = {1, 1, 1, 1, 1};
 const uint8_t SK6805_SYM_O[] = {1, 1, 0, 1, 1};
 const uint8_t SK6805_SYM_EMPTY[] = {0, 0, 0, 0, 0};
 
-
 SK6805_LED_DATA     SK6805_ARR[SK6805_NUM_ROW][SK6805_NUM_LED] = {0};
 uint8_t             SK6805_DMA_BUF[SK6805_NUM_ROW][SK6805_DMA_BUF_LEN] = {0};
-
-
 volatile uint8_t    SK6805_DMA_COMPLETE_FLAG[SK6805_NUM_ROW] = {0};
 
-uint8_t SK6805_Brightness = 10;
 
-uint8_t keyStatus[SK6805_NUM_COL*SK6805_NUM_ROW] = {0};
-
+uint8_t SK6805_Brightness = 2;
 
 
 void SK6805_Init(void){
@@ -54,28 +48,42 @@ void SK6805_SetColour(uint8_t row, uint8_t index, uint8_t r, uint8_t g, uint8_t 
 }
 
 
-void SK6805_SetCell(char sym, SK6805_Colours colour, uint8_t row, uint8_t col)
+void SK6805_SetCell(TTT_Symbol sym, uint8_t row, uint8_t col)
 {
     const uint8_t *symbol_ptr;
+    SK6805_Colours colour;
+    uint8_t base_brightness = SK6805_Brightness;
 
     switch (sym)
     {
-    case 'X':
+    case TTT_SYM_X3:
+        base_brightness *= 5;
+    case TTT_SYM_X2:
+        base_brightness *= 5;
+    case TTT_SYM_X1:
         symbol_ptr = SK6805_SYM_X;
+        colour = SK6805_COLOUR_RED;
         break;
-    case 'O':
+    case TTT_SYM_O3:
+        base_brightness *= 5;
+    case TTT_SYM_O2:
+        base_brightness *= 5;
+    case TTT_SYM_O1:
         symbol_ptr = SK6805_SYM_O;
+        colour = SK6805_COLOUR_GREEN;
         break;
-    case '0':
+    case TTT_SYM_EMPTY:
         symbol_ptr = SK6805_SYM_EMPTY;
+        colour = SK6805_COLOUR_OFF;
         break;
     default:
         return;
     }
 
+
     for (int i = 0; i < SK6805_NUM_LED_CELL; i++)
     {
-        uint8_t brightness = symbol_ptr[i] * SK6805_Brightness;
+        uint8_t brightness = symbol_ptr[i] * base_brightness;
         switch (colour)
         {
         case SK6805_COLOUR_RED:
@@ -89,6 +97,9 @@ void SK6805_SetCell(char sym, SK6805_Colours colour, uint8_t row, uint8_t col)
             break;
         case SK6805_COLOUR_WHITE:
             SK6805_SetColour(row, col*SK6805_NUM_LED_CELL + i, brightness, brightness, brightness);
+            break;
+        case SK6805_COLOUR_OFF:
+            SK6805_SetColour(row, col*SK6805_NUM_LED_CELL + i, 0, 0, 0);
             break;
         default:
             return;
