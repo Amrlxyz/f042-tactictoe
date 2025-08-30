@@ -29,11 +29,15 @@
 /* USER CODE BEGIN Includes */
 
 #include "SK6805.h"
+#include "tactictoe.h"
 
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
 /* USER CODE BEGIN PTD */
+
+
+
 
 /* USER CODE END PTD */
 
@@ -63,9 +67,6 @@ void SystemClock_Config(void);
 /* USER CODE BEGIN 0 */
 uint32_t var = 0;
 const uint8_t BRIGHTNESS = 20;
-uint8_t BRIGHTNESSR = 0;
-uint8_t BRIGHTNESSG = 0;
-uint8_t BRIGHTNESSB = 0;
 
 uint8_t isKeyPressed[SK6805_NUM_ROW*SK6805_NUM_COL] = {0};
 /* USER CODE END 0 */
@@ -78,10 +79,6 @@ int main(void)
 {
 
   /* USER CODE BEGIN 1 */
-
-    tsl_user_status_t tsl_status;
-    uint8_t player = 'x';
-    SK6805_Colours playerColour = SK6805_COLOUR_RED;
 
   /* USER CODE END 1 */
 
@@ -111,9 +108,21 @@ int main(void)
   MX_I2C1_Init();
   /* USER CODE BEGIN 2 */
 
+  TTT_BoardState* board_ptr;
+  TTT_Player player = TTT_X;
+
+  tsl_user_status_t tsl_status;
+  SK6805_Colours playerColour = SK6805_COLOUR_RED;
+
+
   tsl_user_Init();
 
   SK6805_Init();
+
+  board_ptr = TTT_InitBoard();
+
+
+
 
   /* USER CODE END 2 */
 
@@ -141,23 +150,41 @@ int main(void)
                 int keyIndex = row*3 + col;
                 if(MyTKeysB[keyIndex].p_Data->StateId == TSL_STATEID_DETECT && isKeyPressed[keyIndex] == 0){
                     if (keyStatus[keyIndex] == 0){
+
+                        if (TTT_CheckWinner()){
+                            for (int cell = 0; cell < 9; cell++){
+                                SK6805_SetCell('0', SK6805_COLOUR_WHITE, cell/3, cell%3);
+                            }
+                            TTT_InitBoard();
+
+                        } else if (TTT_PlayMove(player, keyIndex) == TTT_STATUS_OK){
+
                             keyStatus[keyIndex] = 1;
-                            SK6805_SetCell(player, playerColour, row, col);
+
                             newUpdate = 1;
                             isKeyPressed[keyIndex] = 1;
 
-                            if (player == 'x'){
-                                player = 'o';
+                            if (TTT_CheckWinner()){
+                                for (int cell = 0; cell < 9; cell++){
+                                    SK6805_SetCell(player, playerColour, cell/3, cell%3);
+                                }
+                            }
+
+                            if (player == TTT_X){
+                                SK6805_SetCell(player, playerColour, row, col);
+                                player = TTT_O;
                                 playerColour = SK6805_COLOUR_BLUE;
                             } else {
-                                player = 'x';
+                                SK6805_SetCell(player, playerColour, row, col);
+                                player = TTT_X;
                                 playerColour = SK6805_COLOUR_RED;
+                            }
                         }
 
                     } else if (keyStatus[keyIndex] == 1) {
-                        keyStatus[keyIndex] = 0;
-                        SK6805_SetCell('0', SK6805_COLOUR_WHITE, row, col);
-                        newUpdate = 1;
+//                        keyStatus[keyIndex] = 0;
+//                        SK6805_SetCell('0', SK6805_COLOUR_WHITE, row, col);
+//                        newUpdate = 1;
                         isKeyPressed[keyIndex] = 1;
                     }
                 }

@@ -60,10 +60,10 @@ void SK6805_SetCell(char sym, SK6805_Colours colour, uint8_t row, uint8_t col)
 
     switch (sym)
     {
-    case 'x':
+    case 'X':
         symbol_ptr = SK6805_SYM_X;
         break;
-    case 'o':
+    case 'O':
         symbol_ptr = SK6805_SYM_O;
         break;
     case '0':
