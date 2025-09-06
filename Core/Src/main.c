@@ -175,10 +175,16 @@ int main(void)
             TTT_Player winner = TTT_CheckWinner();
             if (winner){
                 for (int cell = 0; cell < 9; cell++){
-                    if (winner == TTT_PLAYER_X)
-                        SK6805_SetCell(TTT_SYM_X3, cell/3, cell%3);
-                    else
-                        SK6805_SetCell(TTT_SYM_O3, cell/3, cell%3);
+//                    if (winner == TTT_PLAYER_X)
+//                        SK6805_SetCell(TTT_SYM_X3, cell/3, cell%3);
+//                    else
+//                        SK6805_SetCell(TTT_SYM_O3, cell/3, cell%3);
+                    for (int cell = 0; cell < 9; cell++){
+                        if (board_ptr->flat[cell] == TTT_SYM_EMPTY)
+                            SK6805_SetCell(TTT_SYM_WIN, cell/3, cell%3);
+                        else
+                            SK6805_SetCell(board_ptr->flat[cell], cell/3, cell%3);
+                    }
                 }
                 TTT_InitBoard();
 

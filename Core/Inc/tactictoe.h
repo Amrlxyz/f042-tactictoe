@@ -37,6 +37,7 @@ typedef enum {
     TTT_SYM_O2      = -2,
     TTT_SYM_O1      = -1,
     TTT_SYM_EMPTY   = 0,
+    TTT_SYM_WIN     = 0x0A,
 } TTT_Symbol;
 
 

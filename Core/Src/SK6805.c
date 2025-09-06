@@ -21,6 +21,7 @@
 const uint8_t SK6805_SYM_X[] = {1, 1, 1, 1, 1};
 const uint8_t SK6805_SYM_O[] = {1, 1, 0, 1, 1};
 const uint8_t SK6805_SYM_EMPTY[] = {0, 0, 0, 0, 0};
+const uint8_t SK6805_SYM_DOT[] = {0, 0, 1, 0, 0};
 
 SK6805_LED_DATA     SK6805_ARR[SK6805_NUM_ROW][SK6805_NUM_LED] = {0};
 uint8_t             SK6805_DMA_BUF[SK6805_NUM_ROW][SK6805_DMA_BUF_LEN] = {0};
@@ -75,6 +76,11 @@ void SK6805_SetCell(TTT_Symbol sym, uint8_t row, uint8_t col)
     case TTT_SYM_EMPTY:
         symbol_ptr = SK6805_SYM_EMPTY;
         colour = SK6805_COLOUR_OFF;
+        break;
+    case TTT_SYM_WIN:
+        base_brightness *= 25;
+        symbol_ptr = SK6805_SYM_DOT;
+        colour = SK6805_COLOUR_WHITE;
         break;
     default:
         return;
