@@ -19,7 +19,7 @@
 #define SK6805_DMA_BUF_LEN      ((SK6805_BITS_PER_LED * SK6805_NUM_LED) + SK6805_RST_PERIOD * 2) // in bits
 
 const uint8_t SK6805_SYM_X[] = {1, 1, 1, 1, 1};
-const uint8_t SK6805_SYM_O[] = {1, 1, 0, 1, 1};
+const uint8_t SK6805_SYM_O[] = {1, 1, 1, 1, 1};
 const uint8_t SK6805_SYM_EMPTY[] = {0, 0, 0, 0, 0};
 const uint8_t SK6805_SYM_DOT[] = {0, 0, 1, 0, 0};
 

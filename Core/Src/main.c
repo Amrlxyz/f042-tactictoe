@@ -106,16 +106,18 @@ int main(void)
   MX_TIM3_Init();
   MX_TIM16_Init();
   MX_I2C1_Init();
+  MX_TIM1_Init();
+  MX_TIM2_Init();
   /* USER CODE BEGIN 2 */
 
   TTT_BoardState* board_ptr;
   TTT_Player player = TTT_PLAYER_X;
-
   tsl_user_status_t tsl_status;
 
+  HAL_TIM_Base_Start_IT(&htim2);
   tsl_user_Init();
-
   SK6805_Init();
+
 
   board_ptr = TTT_InitBoard();
 
@@ -194,7 +196,7 @@ int main(void)
                 }
             }
 
-            SK6805_Update();
+//            SK6805_Update();
         }
     }
   }
@@ -248,6 +250,13 @@ void SystemClock_Config(void)
 
 void HAL_TIM_PWM_PulseFinishedCallback(TIM_HandleTypeDef *htim) {
     SK6805_Callback(htim);
+}
+
+int counter = 0;
+void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
+{
+    counter++;
+    SK6805_Update();
 }
 
 /* USER CODE END 4 */
