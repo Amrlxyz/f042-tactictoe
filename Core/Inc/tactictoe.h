@@ -47,13 +47,6 @@ typedef union {
 } TTT_BoardState;
 
 
-typedef struct {
-    uint8_t pos12;
-    uint8_t pos34;
-    uint8_t pos56;
-} TTT_PositionState;
-
-
 TTT_BoardState* TTT_InitBoard(void);
 TTT_BoardState* TTT_GetBoard(void);
 

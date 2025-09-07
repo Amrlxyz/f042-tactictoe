@@ -19,7 +19,6 @@
 /* Includes ------------------------------------------------------------------*/
 #include "main.h"
 #include "dma.h"
-#include "i2c.h"
 #include "tim.h"
 #include "touchsensing.h"
 #include "tsc.h"
@@ -68,6 +67,9 @@ void SystemClock_Config(void);
 /* USER CODE BEGIN 0 */
 TTT_BoardState* board_ptr;
 TTT_Player player = TTT_PLAYER_X;
+tsl_user_status_t tsl_status;
+volatile uint8_t newTouchSample = 0;
+volatile uint8_t newUpdate = 0;
 
 uint32_t var = 0;
 const uint8_t BRIGHTNESS = 20;
@@ -109,14 +111,13 @@ int main(void)
   MX_TOUCHSENSING_Init();
   MX_TIM3_Init();
   MX_TIM16_Init();
-  MX_I2C1_Init();
-  MX_TIM1_Init();
   MX_TIM2_Init();
+  MX_TIM14_Init();
   /* USER CODE BEGIN 2 */
 
-  tsl_user_status_t tsl_status;
-
   HAL_TIM_Base_Start_IT(&htim2);
+  HAL_TIM_Base_Start_IT(&htim14);
+
   tsl_user_Init();
   SK6805_Init();
 
@@ -137,16 +138,10 @@ int main(void)
 
     /* USER CODE BEGIN 3 */
 
-    tsl_status = tsl_user_Exec_IT();
 
-    if (tsl_status == TSL_USER_STATUS_BUSY)
-    {
-        var++;
-    }
 
-    if (tsl_status != TSL_USER_STATUS_BUSY){
-        uint8_t newUpdate = 0;
-
+    if (newTouchSample){
+        newUpdate = 0;
         for (int row = 0; row < SK6805_NUM_ROW; row++){
             for (int col = 0; col < SK6805_NUM_COL; col++){
                 int keyIndex = row*3 + col;
@@ -189,6 +184,7 @@ int main(void)
                 if (player == TTT_PLAYER_O)
                 {
                     uint8_t bestMove = TTT_GetBestMove(board_ptr, player);
+                    HAL_Delay(200);
                     if (TTT_PlayMove(TTT_PLAYER_O, bestMove) == TTT_STATUS_OK){
                         player = TTT_PLAYER_X;
                         newUpdate = 1;
@@ -196,6 +192,7 @@ int main(void)
                 }
             }
         }
+        newTouchSample = 0;
     }
   }
   /* USER CODE END 3 */
@@ -209,15 +206,12 @@ void SystemClock_Config(void)
 {
   RCC_OscInitTypeDef RCC_OscInitStruct = {0};
   RCC_ClkInitTypeDef RCC_ClkInitStruct = {0};
-  RCC_PeriphCLKInitTypeDef PeriphClkInit = {0};
 
   /** Initializes the RCC Oscillators according to the specified parameters
   * in the RCC_OscInitTypeDef structure.
   */
-  RCC_OscInitStruct.OscillatorType = RCC_OSCILLATORTYPE_HSI|RCC_OSCILLATORTYPE_HSI48;
-  RCC_OscInitStruct.HSIState = RCC_HSI_ON;
+  RCC_OscInitStruct.OscillatorType = RCC_OSCILLATORTYPE_HSI48;
   RCC_OscInitStruct.HSI48State = RCC_HSI48_ON;
-  RCC_OscInitStruct.HSICalibrationValue = RCC_HSICALIBRATION_DEFAULT;
   RCC_OscInitStruct.PLL.PLLState = RCC_PLL_NONE;
   if (HAL_RCC_OscConfig(&RCC_OscInitStruct) != HAL_OK)
   {
@@ -233,12 +227,6 @@ void SystemClock_Config(void)
   RCC_ClkInitStruct.APB1CLKDivider = RCC_HCLK_DIV1;
 
   if (HAL_RCC_ClockConfig(&RCC_ClkInitStruct, FLASH_LATENCY_1) != HAL_OK)
-  {
-    Error_Handler();
-  }
-  PeriphClkInit.PeriphClockSelection = RCC_PERIPHCLK_I2C1;
-  PeriphClkInit.I2c1ClockSelection = RCC_I2C1CLKSOURCE_HSI;
-  if (HAL_RCCEx_PeriphCLKConfig(&PeriphClkInit) != HAL_OK)
   {
     Error_Handler();
   }
@@ -282,6 +270,15 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
         anim_counter++;
         if (anim_counter > 5){
             anim_counter = 0;
+        }
+    }
+    else if (htim->Instance == TIM14)
+    {
+        tsl_status = tsl_user_Exec_IT();
+        if (tsl_status == TSL_USER_STATUS_BUSY){
+            var++;
+        } else {
+            newTouchSample = 1;
         }
     }
 }

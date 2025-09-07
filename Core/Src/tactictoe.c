@@ -56,6 +56,9 @@ TTT_BoardState* TTT_GetBoard(void){
 uint32_t TTT_PlayMove(TTT_Player player, uint32_t flatIndex){
 
     // Check if move is valid
+    if (flatIndex > 9)
+        return TTT_STATUS_INVALID_MOVE;
+
     if (game_board.flat[flatIndex] != TTT_SYM_EMPTY)
         return TTT_STATUS_INVALID_MOVE;
 
@@ -194,9 +197,9 @@ static void getCanonicalState(const TTT_BoardState* board_state, uint8_t* canoni
     *transformIndex = 0;
     encodeState(board_state, canonicalState);
     uint8_t newEncodedState[POS_ENCODING_SIZE];
+    TTT_BoardState newState;
 
     for (int t = 0; t < TRNS_MAP_LEN; t++){
-        TTT_BoardState newState;
         for (int c = 0; c < TTT_NUM_CELL; c++){
             newState.flat[c] = board_state->flat[TRANSFORMATION_MAPS[t][c]];
         }
@@ -226,12 +229,12 @@ static int compareEncodedStates(const void* a, const void* b) {
 
 uint8_t TTT_GetBestMove(const TTT_BoardState* board_state, TTT_Player player){
 
-    uint8_t canonicalState[POS_ENCODING_SIZE];
+    TTT_StateEntry searchkey;
     uint8_t transformIndex;
-    getCanonicalState(board_state, canonicalState, &transformIndex);
+    getCanonicalState(board_state, searchkey.state, &transformIndex);
 
     TTT_StateEntry* foundEntry = bsearch(
-        canonicalState,             // Key to search for
+        &searchkey,                 // Key to search for
         precalculatedMoves,         // Array to search in
         precalculatedMoves_size,    // Number of elements in the array
         sizeof(TTT_StateEntry),     // Size of each element
