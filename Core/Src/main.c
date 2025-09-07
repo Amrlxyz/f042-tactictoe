@@ -185,8 +185,16 @@ int main(void)
                     TTT_InitBoard();
                     player = TTT_PLAYER_X;
                 }
+            } else {
+                if (player == TTT_PLAYER_O)
+                {
+                    uint8_t bestMove = TTT_GetBestMove(board_ptr, player);
+                    if (TTT_PlayMove(TTT_PLAYER_O, bestMove) == TTT_STATUS_OK){
+                        player = TTT_PLAYER_X;
+                        newUpdate = 1;
+                    }
+                }
             }
-            TTT_GetBestMove(board_ptr, player);
         }
     }
   }

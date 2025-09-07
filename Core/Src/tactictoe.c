@@ -183,9 +183,9 @@ static void encodeState(const TTT_BoardState* board_state, uint8_t* encodedBytes
         }
     }
 
-    encodedBytes[0] = (positionArr[0] & 0x0F) | positionArr[1];
-    encodedBytes[1] = (positionArr[2] & 0x0F) | positionArr[3];
-    encodedBytes[2] = (positionArr[4] & 0x0F) | positionArr[5];
+    encodedBytes[0] = (positionArr[0] & 0x0F) << 4 | positionArr[1];
+    encodedBytes[1] = (positionArr[2] & 0x0F) << 4 | positionArr[3];
+    encodedBytes[2] = (positionArr[4] & 0x0F) << 4 | positionArr[5];
 }
 
 
@@ -220,7 +220,7 @@ static void getCanonicalState(const TTT_BoardState* board_state, uint8_t* canoni
 static int compareEncodedStates(const void* a, const void* b) {
     const TTT_StateEntry* state_a = (const TTT_StateEntry*)a;
     const TTT_StateEntry* state_b = (const TTT_StateEntry*)b;
-    return memcmp(state_a->state, state_b->state, sizeof(TTT_StateEntry));
+    return memcmp(state_a->state, state_b->state, POS_ENCODING_SIZE);
 }
 
 
@@ -234,11 +234,11 @@ uint8_t TTT_GetBestMove(const TTT_BoardState* board_state, TTT_Player player){
         canonicalState,             // Key to search for
         precalculatedMoves,         // Array to search in
         precalculatedMoves_size,    // Number of elements in the array
-        POS_ENCODING_SIZE,          // Size of each element
+        sizeof(TTT_StateEntry),     // Size of each element
         compareEncodedStates        // The comparison function
     );
 
-    if (!(foundEntry == NULL))
+    if (foundEntry == NULL)
         return -1;  // No entry found
 
     uint8_t bestMove = (foundEntry->moves >> (player == TTT_PLAYER_X ? 4 : 0)) & 0x0F;
