@@ -49,7 +49,7 @@ void SK6805_SetColour(uint8_t row, uint8_t index, uint8_t r, uint8_t g, uint8_t 
 }
 
 
-void SK6805_SetCell(TTT_Symbol sym, uint8_t row, uint8_t col, uint8_t anim_counter)
+void SK6805_SetCell(TTT_Symbol sym, uint8_t row, uint8_t col, uint8_t anim_counter, TTT_Player turn)
 {
     uint8_t symbol_ptr;
     SK6805_Colours colour;
@@ -66,7 +66,10 @@ void SK6805_SetCell(TTT_Symbol sym, uint8_t row, uint8_t col, uint8_t anim_count
         colour = SK6805_COLOUR_RED;
         break;
     case TTT_SYM_X1:
-        symbol_ptr = SK6805_SYM_X >> anim_counter;
+        if (turn == TTT_PLAYER_X)
+            symbol_ptr = SK6805_SYM_X >> anim_counter;
+        else
+            symbol_ptr = SK6805_SYM_X;
         colour = SK6805_COLOUR_RED;
         break;
 
@@ -79,7 +82,10 @@ void SK6805_SetCell(TTT_Symbol sym, uint8_t row, uint8_t col, uint8_t anim_count
         colour = SK6805_COLOUR_GREEN;
         break;
     case TTT_SYM_O1:
-        symbol_ptr = SK6805_SYM_O >> anim_counter;
+        if (turn == TTT_PLAYER_O)
+            symbol_ptr = SK6805_SYM_O >> anim_counter;
+        else
+            symbol_ptr = SK6805_SYM_O;
         colour = SK6805_COLOUR_GREEN;
         break;
 
