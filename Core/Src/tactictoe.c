@@ -20,6 +20,8 @@
 
 #define TRNS_MAP_LEN 8
 
+#define MINIMAX_DEPTH 9
+
 typedef struct {
     uint8_t state[POS_ENCODING_SIZE];
     uint8_t moves;
@@ -53,30 +55,30 @@ TTT_BoardState* TTT_GetBoard(void){
 
 
 // Return -1 if invalid move, 0 if OK
-uint32_t TTT_PlayMove(TTT_Player player, uint32_t flatIndex){
+uint32_t TTT_PlayMove(TTT_BoardState* board, TTT_Player player, uint32_t flatIndex){
 
     // Check if move is valid
     if (flatIndex > 9)
         return TTT_STATUS_INVALID_MOVE;
 
-    if (game_board.flat[flatIndex] != TTT_SYM_EMPTY)
+    if (board->flat[flatIndex] != TTT_SYM_EMPTY)
         return TTT_STATUS_INVALID_MOVE;
 
     // Reduce all other symbols life
     for (int row = 0; row < TTT_NUM_ROW; row++){
         for (int col = 0; col < TTT_NUM_ROW; col++){
-            if (game_board.grid[row][col] > 0 && player == TTT_PLAYER_X)
-                game_board.grid[row][col] -= 1;
-            else if (game_board.grid[row][col] < 0 && player == TTT_PLAYER_O)
-                game_board.grid[row][col] += 1;
+            if (board->grid[row][col] > 0 && player == TTT_PLAYER_X)
+                board->grid[row][col] -= 1;
+            else if (board->grid[row][col] < 0 && player == TTT_PLAYER_O)
+                board->grid[row][col] += 1;
         }
     }
 
     // Add the new symbol
     if (player == TTT_PLAYER_X){
-        game_board.flat[flatIndex] = TTT_SYM_X3;
+        board->flat[flatIndex] = TTT_SYM_X3;
     } else {
-        game_board.flat[flatIndex] = TTT_SYM_O3;
+        board->flat[flatIndex] = TTT_SYM_O3;
     }
 
     return TTT_STATUS_OK;
@@ -84,7 +86,7 @@ uint32_t TTT_PlayMove(TTT_Player player, uint32_t flatIndex){
 
 
 // Returns the player if there is a winner, 0 otherwise
-TTT_Player TTT_CheckWinner(void){
+TTT_Player TTT_CheckWinner(const TTT_BoardState *board){
 
     // win flags
     uint8_t x_not_win_hzt;
@@ -131,23 +133,23 @@ TTT_Player TTT_CheckWinner(void){
     }
 
     // Check main diagonal (top-left to bottom-right)
-    if (game_board.grid[0][0] < 0 &&
-        game_board.grid[1][1] < 0 &&
-        game_board.grid[2][2] < 0)
+    if (board->grid[0][0] < 0 &&
+        board->grid[1][1] < 0 &&
+        board->grid[2][2] < 0)
         return TTT_PLAYER_O;
-    else if (game_board.grid[0][0] > 0 &&
-             game_board.grid[1][1] > 0 &&
-             game_board.grid[2][2] > 0)
+    else if (board->grid[0][0] > 0 &&
+             board->grid[1][1] > 0 &&
+             board->grid[2][2] > 0)
         return TTT_PLAYER_X;
 
     // Check anti-diagonal (top-right to bottom-left)
-    if (game_board.grid[0][2] < 0 &&
-        game_board.grid[1][1] < 0 &&
-        game_board.grid[2][0] < 0)
+    if (board->grid[0][2] < 0 &&
+        board->grid[1][1] < 0 &&
+        board->grid[2][0] < 0)
         return TTT_PLAYER_O;
-    else if (game_board.grid[0][2] > 0 &&
-             game_board.grid[1][1] > 0 &&
-             game_board.grid[2][0] > 0)
+    else if (board->grid[0][2] > 0 &&
+             board->grid[1][1] > 0 &&
+             board->grid[2][0] > 0)
         return TTT_PLAYER_X;
 
     // No one won (Return 0)
@@ -219,6 +221,84 @@ static void getCanonicalState(const TTT_BoardState* board_state, uint8_t* canoni
 }
 
 
+// From Wikipedia:
+//function alphabeta(node, depth, α, β, maximizingPlayer) is
+//    if depth == 0 or node is terminal then
+//        return the heuristic value of node
+//    if maximizingPlayer then
+//        value := −∞
+//        for each child of node do
+//            value := max(value, alphabeta(child, depth − 1, α, β, FALSE))
+//            if value ≥ β then
+//                break (* β cutoff *)
+//            α := max(α, value)
+//        return value
+//    else
+//        value := +∞
+//        for each child of node do
+//            value := min(value, alphabeta(child, depth − 1, α, β, TRUE))
+//            if value ≤ α then
+//                break (* α cutoff *)
+//            β := min(β, value)
+//        return value
+//
+//(* Initial call *)
+//alphabeta(origin, depth, −∞, +∞, TRUE)
+
+static int8_t minimax(const TTT_BoardState *board, int8_t depth, int8_t alpha, int8_t beta, TTT_Player player, uint8_t *bestMove){
+
+    int8_t value;
+    uint8_t bestNextMove;
+    TTT_BoardState newBoard;
+    TTT_Player nextPlayer = (player == TTT_PLAYER_X ? TTT_PLAYER_O : TTT_PLAYER_X);
+
+
+    if (depth == 0 || TTT_CheckWinner(board))
+        return depth * (TTT_CheckWinner(board) == TTT_PLAYER_X ? 1 : -1);
+
+    if (player == TTT_PLAYER_X){
+        value = INT8_MIN;
+        for (int c = 0; c < TTT_NUM_CELL; c++){
+            if (board->flat[c] == TTT_SYM_EMPTY){
+                // Copy the original board
+                newBoard = *board;
+                TTT_PlayMove(&newBoard, player, c);
+                int8_t newValue = minimax(&newBoard, depth-1, alpha, beta, nextPlayer, &bestNextMove);
+                if (newValue > value){
+                    value = newValue;
+                    *bestMove = c;
+                }
+                if (value >= beta)
+                    break;              // (* β  cutoff *)
+                if (value > alpha)
+                    alpha = value;
+            }
+        }
+        return value;
+
+    } else {
+        value = INT8_MAX;
+        for (int c = 0; c < TTT_NUM_CELL; c++){
+            if (board->flat[c] == TTT_SYM_EMPTY){
+                // Copy the original board
+                newBoard = *board;
+                TTT_PlayMove(&newBoard, player, c);
+                int8_t newValue = minimax(&newBoard, depth-1, alpha, beta, nextPlayer, &bestNextMove);
+                if (newValue < value){
+                    value = newValue;
+                    *bestMove = c;
+                }
+                if (value <= alpha)
+                    break;              // (* α cutoff *)
+                if (value < beta)
+                    beta = value;
+            }
+        }
+        return value;
+    }
+}
+
+
 // Comparison function needed for bsearch
 static int compareEncodedStates(const void* a, const void* b) {
     const TTT_StateEntry* state_a = (const TTT_StateEntry*)a;
@@ -231,6 +311,8 @@ uint8_t TTT_GetBestMove(const TTT_BoardState* board_state, TTT_Player player){
 
     TTT_StateEntry searchkey;
     uint8_t transformIndex;
+    uint8_t bestMove = -1;  // Default return as -1 not found
+
     getCanonicalState(board_state, searchkey.state, &transformIndex);
 
     TTT_StateEntry* foundEntry = bsearch(
@@ -241,17 +323,21 @@ uint8_t TTT_GetBestMove(const TTT_BoardState* board_state, TTT_Player player){
         compareEncodedStates        // The comparison function
     );
 
-    if (foundEntry == NULL)
-        return -1;  // No entry found
+    if (foundEntry == NULL){
+        (void) minimax(board_state, MINIMAX_DEPTH, INT8_MIN, INT8_MAX, player, &bestMove);
+        return bestMove;
+    }
 
-    uint8_t bestMove = (foundEntry->moves >> (player == TTT_PLAYER_X ? 4 : 0)) & 0x0F;
-
+    bestMove = (foundEntry->moves >> (player == TTT_PLAYER_X ? 4 : 0)) & 0x0F;
     if (bestMove != 0x0F)
         return TRANSFORMATION_MAPS[transformIndex][bestMove];
     else {
         return -2; // Entry found but no moves (error)
     }
 }
+
+
+
 
 
 

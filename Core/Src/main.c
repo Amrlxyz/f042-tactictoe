@@ -147,7 +147,7 @@ int main(void)
                 int keyIndex = row*3 + col;
                 if (MyTKeysB[keyIndex].p_Data->StateId == TSL_STATEID_DETECT && isKeyPressed[keyIndex] == 0){
 
-                    if (TTT_PlayMove(player, keyIndex) == TTT_STATUS_OK){
+                    if (TTT_PlayMove(board_ptr, player, keyIndex) == TTT_STATUS_OK){
 
                         newUpdate = 1;
                         isKeyPressed[keyIndex] = 1;
@@ -171,7 +171,7 @@ int main(void)
         }
 
         if (newUpdate == 1){
-            TTT_Player winner = TTT_CheckWinner();
+            TTT_Player winner = TTT_CheckWinner(board_ptr);
             if (winner){
                 if (!displayWinner)
                     displayWinner = 1;
@@ -185,7 +185,7 @@ int main(void)
                 {
                     uint8_t bestMove = TTT_GetBestMove(board_ptr, player);
                     HAL_Delay(200);
-                    if (TTT_PlayMove(TTT_PLAYER_O, bestMove) == TTT_STATUS_OK){
+                    if (TTT_PlayMove(board_ptr, TTT_PLAYER_O, bestMove) == TTT_STATUS_OK){
                         player = TTT_PLAYER_X;
                         newUpdate = 1;
                     }
@@ -243,7 +243,7 @@ void TTT_UpdateLED(){
     /*
      * Updates LED Buffer based on the current state of the game
      */
-    TTT_Player winner = TTT_CheckWinner();
+    TTT_Player winner = TTT_CheckWinner(board_ptr);
     if (winner){
         for (int cell = 0; cell < 9; cell++){
             if (board_ptr->flat[cell] == TTT_SYM_EMPTY)
