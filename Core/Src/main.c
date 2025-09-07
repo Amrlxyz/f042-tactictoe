@@ -239,7 +239,7 @@ void HAL_TIM_PWM_PulseFinishedCallback(TIM_HandleTypeDef *htim) {
     SK6805_Callback(htim);
 }
 
-
+int anim_counter = 0;
 void TTT_UpdateLED(){
     /*
      * Updates LED Buffer based on the current state of the game
@@ -247,27 +247,29 @@ void TTT_UpdateLED(){
     TTT_Player winner = TTT_CheckWinner();
     if (winner){
         for (int cell = 0; cell < 9; cell++){
-            for (int cell = 0; cell < 9; cell++){
-                if (board_ptr->flat[cell] == TTT_SYM_EMPTY)
-                    SK6805_SetCell(TTT_SYM_WIN, cell/3, cell%3);
-                else
-                    SK6805_SetCell(board_ptr->flat[cell], cell/3, cell%3);
-            }
+            if (board_ptr->flat[cell] == TTT_SYM_EMPTY)
+                SK6805_SetCell(TTT_SYM_WIN, cell/3, cell%3, anim_counter);
+            else if (board_ptr->flat[cell] > 0)
+                SK6805_SetCell(TTT_SYM_X3, cell/3, cell%3, anim_counter);
+            else
+                SK6805_SetCell(TTT_SYM_O3, cell/3, cell%3, anim_counter);
         }
     } else {
         for (int cell = 0; cell < 9; cell++){
-            SK6805_SetCell(board_ptr->flat[cell], cell/3, cell%3);
+            SK6805_SetCell(board_ptr->flat[cell], cell/3, cell%3, anim_counter);
         }
     }
 }
 
 
-int animation_counter = 0;
 void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
 {
     TTT_UpdateLED();
     SK6805_Update();
-    animation_counter++;
+    anim_counter++;
+    if (anim_counter > 5){
+        anim_counter = 0;
+    }
 }
 
 /* USER CODE END 4 */
