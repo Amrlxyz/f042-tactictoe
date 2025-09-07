@@ -183,9 +183,10 @@ int main(void)
                 else {
                     displayWinner = 0;
                     TTT_InitBoard();
+                    player = TTT_PLAYER_X;
                 }
             }
-            TTT_GetBestMove(board_ptr);
+            TTT_GetBestMove(board_ptr, player);
         }
     }
   }

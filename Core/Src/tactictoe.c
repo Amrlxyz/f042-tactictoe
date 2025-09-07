@@ -13,12 +13,17 @@
 #include "tactictoe_states.h"
 
 
-TTT_BoardState game_board;
+
 
 #define POS_ENCODING_SIZE 3
 #define POS_ENCODING_ARR_LEN 6
 
 #define TRNS_MAP_LEN 8
+
+typedef struct {
+    uint8_t state[POS_ENCODING_SIZE];
+    uint8_t moves;
+} TTT_StateEntry;
 
 const uint8_t TRANSFORMATION_MAPS[TRNS_MAP_LEN][TTT_NUM_CELL] = {
     {0, 1, 2, 3, 4, 5, 6, 7, 8}, // 0: Identity
@@ -30,6 +35,8 @@ const uint8_t TRANSFORMATION_MAPS[TRNS_MAP_LEN][TTT_NUM_CELL] = {
     {6, 7, 8, 3, 4, 5, 0, 1, 2}, // 6: Flip Horizontally -> Rotate 180 CC (Vertical Flip)
     {8, 5, 2, 7, 4, 1, 6, 3, 0}, // 7: Flip Horizontally -> Rotate 270 CC (TR / BL Sym)
 };
+
+TTT_BoardState game_board;
 
 
 
@@ -147,7 +154,8 @@ TTT_Player TTT_CheckWinner(void){
 
 static void encodeState(const TTT_BoardState* board_state, uint8_t* encodedBytes){
 
-    uint8_t positionArr[6];
+    uint8_t positionArr[POS_ENCODING_ARR_LEN];
+    memset(positionArr, 0x0F, POS_ENCODING_ARR_LEN);
 
     for (int c = 0; c < TTT_NUM_CELL; c++){
         TTT_Symbol sym = board_state->flat[c];
@@ -181,15 +189,16 @@ static void encodeState(const TTT_BoardState* board_state, uint8_t* encodedBytes
 }
 
 
-static void getCanonicalState(const TTT_BoardState* board_state, uint8_t* canonicalState){
+static void getCanonicalState(const TTT_BoardState* board_state, uint8_t* canonicalState, uint8_t* transformIndex){
 
+    *transformIndex = 0;
     encodeState(board_state, canonicalState);
     uint8_t newEncodedState[POS_ENCODING_SIZE];
 
     for (int t = 0; t < TRNS_MAP_LEN; t++){
         TTT_BoardState newState;
         for (int c = 0; c < TTT_NUM_CELL; c++){
-            newState.flat[TRANSFORMATION_MAPS[t][c]] = board_state->flat[c];
+            newState.flat[c] = board_state->flat[TRANSFORMATION_MAPS[t][c]];
         }
 
         encodeState(&newState, newEncodedState);
@@ -201,6 +210,7 @@ static void getCanonicalState(const TTT_BoardState* board_state, uint8_t* canoni
         // = 0 if they are equal.
         if (memcmp(newEncodedState, canonicalState, POS_ENCODING_SIZE) < 0){
             memcpy(canonicalState, newEncodedState, sizeof(newEncodedState));
+            *transformIndex = t;
         }
     }
 }
@@ -208,18 +218,19 @@ static void getCanonicalState(const TTT_BoardState* board_state, uint8_t* canoni
 
 // Comparison function needed for bsearch
 static int compareEncodedStates(const void* a, const void* b) {
-    const uint8_t* state_a = (const uint8_t*)a;
-    const uint8_t* state_b = (const uint8_t*)b;
-    return memcmp(state_a, state_b, POS_ENCODING_SIZE);
+    const TTT_StateEntry* state_a = (const TTT_StateEntry*)a;
+    const TTT_StateEntry* state_b = (const TTT_StateEntry*)b;
+    return memcmp(state_a->state, state_b->state, sizeof(TTT_StateEntry));
 }
 
 
-uint8_t TTT_GetBestMove(const TTT_BoardState* board_state){
+uint8_t TTT_GetBestMove(const TTT_BoardState* board_state, TTT_Player player){
 
     uint8_t canonicalState[POS_ENCODING_SIZE];
-    getCanonicalState(board_state, canonicalState);
+    uint8_t transformIndex;
+    getCanonicalState(board_state, canonicalState, &transformIndex);
 
-    uint8_t* found_entry = bsearch(
+    TTT_StateEntry* foundEntry = bsearch(
         canonicalState,             // Key to search for
         precalculatedMoves,         // Array to search in
         precalculatedMoves_size,    // Number of elements in the array
@@ -227,13 +238,16 @@ uint8_t TTT_GetBestMove(const TTT_BoardState* board_state){
         compareEncodedStates        // The comparison function
     );
 
-    if (found_entry) {
+    if (!(foundEntry == NULL))
+        return -1;  // No entry found
 
-    } else {
+    uint8_t bestMove = (foundEntry->moves >> (player == TTT_PLAYER_X ? 4 : 0)) & 0x0F;
 
+    if (bestMove != 0x0F)
+        return TRANSFORMATION_MAPS[transformIndex][bestMove];
+    else {
+        return -2; // Entry found but no moves (error)
     }
-
-    return 0;
 }
 
 
