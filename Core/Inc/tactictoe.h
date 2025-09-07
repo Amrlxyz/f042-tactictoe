@@ -59,6 +59,6 @@ TTT_BoardState* TTT_GetBoard(void);
 
 uint32_t TTT_PlayMove(TTT_Player player, uint32_t flatIndex);
 TTT_Player TTT_CheckWinner(void);
-
+uint8_t TTT_GetBestMove(const TTT_BoardState* board_state);
 
 #endif /* SRC_TACTICTOE_H_ */

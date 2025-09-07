@@ -30,6 +30,7 @@
 
 #include "SK6805.h"
 #include "tactictoe.h"
+#include "tactictoe_states.h"
 
 /* USER CODE END Includes */
 
@@ -184,6 +185,7 @@ int main(void)
                     TTT_InitBoard();
                 }
             }
+            TTT_GetBestMove(board_ptr);
         }
     }
   }
@@ -274,6 +276,9 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
         }
     }
 }
+
+
+
 
 /* USER CODE END 4 */
 

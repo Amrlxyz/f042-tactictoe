@@ -7,8 +7,29 @@
 
 #include "tactictoe.h"
 #include <string.h>
+#include <stdlib.h>
+
+
+#include "tactictoe_states.h"
+
 
 TTT_BoardState game_board;
+
+#define POS_ENCODING_SIZE 3
+#define POS_ENCODING_ARR_LEN 6
+
+#define TRNS_MAP_LEN 8
+
+const uint8_t TRANSFORMATION_MAPS[TRNS_MAP_LEN][TTT_NUM_CELL] = {
+    {0, 1, 2, 3, 4, 5, 6, 7, 8}, // 0: Identity
+    {2, 5, 8, 1, 4, 7, 0, 3, 6}, // 1: Rotate 90  degrees CC
+    {8, 7, 6, 5, 4, 3, 2, 1, 0}, // 2: Rotate 180 degrees CC
+    {6, 3, 0, 7, 4, 1, 8, 5, 2}, // 3: Rotate 270 degrees CC
+    {2, 1, 0, 5, 4, 3, 8, 7, 6}, // 4: Flip horizontally
+    {0, 3, 6, 1, 4, 7, 2, 5, 8}, // 5: Flip Horizontally -> Rotate 90  CC (TL / BR Sym)
+    {6, 7, 8, 3, 4, 5, 0, 1, 2}, // 6: Flip Horizontally -> Rotate 180 CC (Vertical Flip)
+    {8, 5, 2, 7, 4, 1, 6, 3, 0}, // 7: Flip Horizontally -> Rotate 270 CC (TR / BL Sym)
+};
 
 
 
@@ -122,5 +143,102 @@ TTT_Player TTT_CheckWinner(void){
     // No one won (Return 0)
     return TTT_PLAYER_NONE;
 }
+
+
+static void encodeState(const TTT_BoardState* board_state, uint8_t* encodedBytes){
+
+    uint8_t positionArr[6];
+
+    for (int c = 0; c < TTT_NUM_CELL; c++){
+        TTT_Symbol sym = board_state->flat[c];
+        switch (sym){
+        case TTT_SYM_O3:
+            positionArr[0] = c;
+            break;
+        case TTT_SYM_O2:
+            positionArr[1] = c;
+            break;
+        case TTT_SYM_O1:
+            positionArr[2] = c;
+            break;
+        case TTT_SYM_X1:
+            positionArr[3] = c;
+            break;
+        case TTT_SYM_X2:
+            positionArr[4] = c;
+            break;
+        case TTT_SYM_X3:
+            positionArr[5] = c;
+            break;
+        default:
+            break;
+        }
+    }
+
+    encodedBytes[0] = (positionArr[0] & 0x0F) | positionArr[1];
+    encodedBytes[1] = (positionArr[2] & 0x0F) | positionArr[3];
+    encodedBytes[2] = (positionArr[4] & 0x0F) | positionArr[5];
+}
+
+
+static void getCanonicalState(const TTT_BoardState* board_state, uint8_t* canonicalState){
+
+    encodeState(board_state, canonicalState);
+    uint8_t newEncodedState[POS_ENCODING_SIZE];
+
+    for (int t = 0; t < TRNS_MAP_LEN; t++){
+        TTT_BoardState newState;
+        for (int c = 0; c < TTT_NUM_CELL; c++){
+            newState.flat[TRANSFORMATION_MAPS[t][c]] = board_state->flat[c];
+        }
+
+        encodeState(&newState, newEncodedState);
+
+        // --- COMPARE ---
+        // memcmp is the C way to compare byte arrays. It returns:
+        // < 0 if the first buffer is smaller than the second.
+        // > 0 if the first buffer is larger.
+        // = 0 if they are equal.
+        if (memcmp(newEncodedState, canonicalState, POS_ENCODING_SIZE) < 0){
+            memcpy(canonicalState, newEncodedState, sizeof(newEncodedState));
+        }
+    }
+}
+
+
+// Comparison function needed for bsearch
+static int compareEncodedStates(const void* a, const void* b) {
+    const uint8_t* state_a = (const uint8_t*)a;
+    const uint8_t* state_b = (const uint8_t*)b;
+    return memcmp(state_a, state_b, POS_ENCODING_SIZE);
+}
+
+
+uint8_t TTT_GetBestMove(const TTT_BoardState* board_state){
+
+    uint8_t canonicalState[POS_ENCODING_SIZE];
+    getCanonicalState(board_state, canonicalState);
+
+    uint8_t* found_entry = bsearch(
+        canonicalState,             // Key to search for
+        precalculatedMoves,         // Array to search in
+        precalculatedMoves_size,    // Number of elements in the array
+        POS_ENCODING_SIZE,          // Size of each element
+        compareEncodedStates        // The comparison function
+    );
+
+    if (found_entry) {
+
+    } else {
+
+    }
+
+    return 0;
+}
+
+
+
+
+
 
 
