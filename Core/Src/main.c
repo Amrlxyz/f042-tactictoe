@@ -66,7 +66,9 @@ void SystemClock_Config(void);
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
 TTT_BoardState* board_ptr;
-TTT_Player player = TTT_PLAYER_X;
+volatile TTT_Player player = TTT_PLAYER_X;
+volatile TTT_Player winner = TTT_PLAYER_NONE;
+
 tsl_user_status_t tsl_status;
 volatile uint8_t newTouchSample = 0;
 volatile uint8_t newUpdate = 0;
@@ -123,9 +125,7 @@ int main(void)
 
 
   board_ptr = TTT_InitBoard();
-
-  uint8_t displayWinner = 0;
-
+  uint8_t bestMove;
 
   /* USER CODE END 2 */
 
@@ -138,62 +138,14 @@ int main(void)
 
     /* USER CODE BEGIN 3 */
 
-
-
-    if (newTouchSample){
-        newUpdate = 0;
-        for (int row = 0; row < SK6805_NUM_ROW; row++){
-            for (int col = 0; col < SK6805_NUM_COL; col++){
-                int keyIndex = row*3 + col;
-                if (MyTKeysB[keyIndex].p_Data->StateId == TSL_STATEID_DETECT && isKeyPressed[keyIndex] == 0){
-
-                    if (TTT_PlayMove(board_ptr, player, keyIndex) == TTT_STATUS_OK){
-
-                        newUpdate = 1;
-                        isKeyPressed[keyIndex] = 1;
-
-                        if (player == TTT_PLAYER_X){
-                            player = TTT_PLAYER_O;
-                        } else {
-                            player = TTT_PLAYER_X;
-                        }
-
-                    } else {
-//                        SK6805_SetCell('0', SK6805_COLOUR_WHITE, row, col);
-//                        newUpdate = 1;
-                        isKeyPressed[keyIndex] = 1;
-                    }
-
-                } else if(MyTKeysB[keyIndex].p_Data->StateId == TSL_STATEID_RELEASE){
-                    isKeyPressed[keyIndex] = 0;
-                }
-            }
+    if (player == TTT_PLAYER_O && winner == TTT_PLAYER_NONE){
+        bestMove = TTT_GetBestMove(board_ptr, player);
+        HAL_Delay(200);
+        if (TTT_PlayMove(board_ptr, TTT_PLAYER_O, bestMove) == TTT_STATUS_OK){
+            player = TTT_PLAYER_X;
         }
-
-        if (newUpdate == 1){
-            TTT_Player winner = TTT_CheckWinner(board_ptr);
-            if (winner){
-                if (!displayWinner)
-                    displayWinner = 1;
-                else {
-                    displayWinner = 0;
-                    TTT_InitBoard();
-                    player = TTT_PLAYER_X;
-                }
-            } else {
-                if (player == TTT_PLAYER_O)
-                {
-                    uint8_t bestMove = TTT_GetBestMove(board_ptr, player);
-                    HAL_Delay(200);
-                    if (TTT_PlayMove(board_ptr, TTT_PLAYER_O, bestMove) == TTT_STATUS_OK){
-                        player = TTT_PLAYER_X;
-                        newUpdate = 1;
-                    }
-                }
-            }
-        }
-        newTouchSample = 0;
     }
+
   }
   /* USER CODE END 3 */
 }
@@ -234,6 +186,62 @@ void SystemClock_Config(void)
 
 /* USER CODE BEGIN 4 */
 
+void gameLoop(uint32_t newButtonPress){
+
+    winner = TTT_CheckWinner(board_ptr);
+    static uint8_t displayWinner = 0;
+
+    if (winner){
+        if (displayWinner == 0){
+            displayWinner = 1;
+        } else if (displayWinner == 1 && newButtonPress) {
+            displayWinner = 0;
+            TTT_InitBoard();
+            player = TTT_PLAYER_X;
+        }
+        return;
+    }
+
+    if (player == TTT_PLAYER_X && newButtonPress){
+        for (int c = 0; c < TTT_NUM_CELL; c++){
+            if (newButtonPress & (UINT32_C(1) << c)){
+                if (TTT_PlayMove(board_ptr, player, c) == TTT_STATUS_OK){
+
+                    if (player == TTT_PLAYER_X){
+                        player = TTT_PLAYER_O;
+                    } else {
+                        player = TTT_PLAYER_X;
+                    }
+                    break;
+                }
+            }
+        }
+    }
+}
+
+
+
+
+uint32_t checkButtonPress(void){
+
+    uint32_t newButtonPress = 0;
+
+    for (int cell = 0; cell < SK6805_NUM_CELL ; cell++){
+        if (MyTKeysB[cell].p_Data->StateId == TSL_STATEID_DETECT && isKeyPressed[cell] == 0){
+            isKeyPressed[cell] = 1;
+            // Use bits to return the new button presses
+            newButtonPress |= (UINT32_C(1) << cell);
+
+        } else if(MyTKeysB[cell].p_Data->StateId == TSL_STATEID_RELEASE){
+            isKeyPressed[cell] = 0;
+        }
+    }
+
+    return newButtonPress;
+}
+
+
+
 void HAL_TIM_PWM_PulseFinishedCallback(TIM_HandleTypeDef *htim) {
     SK6805_Callback(htim);
 }
@@ -243,7 +251,6 @@ void TTT_UpdateLED(){
     /*
      * Updates LED Buffer based on the current state of the game
      */
-    TTT_Player winner = TTT_CheckWinner(board_ptr);
     if (winner){
         for (int cell = 0; cell < 9; cell++){
             if (board_ptr->flat[cell] == TTT_SYM_EMPTY)
@@ -278,10 +285,13 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
         if (tsl_status == TSL_USER_STATUS_BUSY){
             var++;
         } else {
-            newTouchSample = 1;
+            uint32_t newButtonPress = checkButtonPress();
+            gameLoop(newButtonPress);
         }
     }
 }
+
+
 
 
 

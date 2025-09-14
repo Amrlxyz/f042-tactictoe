@@ -11,7 +11,7 @@
 
 
 #include "tactictoe_states.h"
-
+#include "main.h"
 
 
 
@@ -20,7 +20,7 @@
 
 #define TRNS_MAP_LEN 8
 
-#define MINIMAX_DEPTH 9
+#define MINIMAX_DEPTH 10
 
 typedef struct {
     uint8_t state[POS_ENCODING_SIZE];
@@ -54,7 +54,8 @@ TTT_BoardState* TTT_GetBoard(void){
 }
 
 
-// Return -1 if invalid move, 0 if OK
+// Return -1 if invalid move, 0 if OK and move is played
+// Does not switch the current player to the next
 uint32_t TTT_PlayMove(TTT_BoardState* board, TTT_Player player, uint32_t flatIndex){
 
     // Check if move is valid
@@ -252,7 +253,6 @@ static int8_t minimax(const TTT_BoardState *board, int8_t depth, int8_t alpha, i
     TTT_BoardState newBoard;
     TTT_Player nextPlayer = (player == TTT_PLAYER_X ? TTT_PLAYER_O : TTT_PLAYER_X);
 
-
     if (depth == 0 || TTT_CheckWinner(board))
         return depth * (TTT_CheckWinner(board) == TTT_PLAYER_X ? 1 : -1);
 
@@ -264,7 +264,7 @@ static int8_t minimax(const TTT_BoardState *board, int8_t depth, int8_t alpha, i
                 newBoard = *board;
                 TTT_PlayMove(&newBoard, player, c);
                 int8_t newValue = minimax(&newBoard, depth-1, alpha, beta, nextPlayer, &bestNextMove);
-                if (newValue > value){
+                if (newValue >= value){
                     value = newValue;
                     *bestMove = c;
                 }
@@ -284,7 +284,7 @@ static int8_t minimax(const TTT_BoardState *board, int8_t depth, int8_t alpha, i
                 newBoard = *board;
                 TTT_PlayMove(&newBoard, player, c);
                 int8_t newValue = minimax(&newBoard, depth-1, alpha, beta, nextPlayer, &bestNextMove);
-                if (newValue < value){
+                if (newValue <= value){
                     value = newValue;
                     *bestMove = c;
                 }
@@ -325,15 +325,19 @@ uint8_t TTT_GetBestMove(const TTT_BoardState* board_state, TTT_Player player){
 
     if (foundEntry == NULL){
         (void) minimax(board_state, MINIMAX_DEPTH, INT8_MIN, INT8_MAX, player, &bestMove);
-        return bestMove;
+    } else {
+        bestMove = (foundEntry->moves >> (player == TTT_PLAYER_X ? 4 : 0)) & 0x0F;
+        if (bestMove != 0x0F)
+            bestMove = TRANSFORMATION_MAPS[transformIndex][bestMove];
+        else {
+            // Entry found but no best move
+            // Shouldnt be possible but the way the precalculated moves is made,
+            // there was an oversight during optimisation of steps to winning
+            (void) minimax(board_state, MINIMAX_DEPTH, INT8_MIN, INT8_MAX, player, &bestMove);
+        }
     }
 
-    bestMove = (foundEntry->moves >> (player == TTT_PLAYER_X ? 4 : 0)) & 0x0F;
-    if (bestMove != 0x0F)
-        return TRANSFORMATION_MAPS[transformIndex][bestMove];
-    else {
-        return -2; // Entry found but no moves (error)
-    }
+    return bestMove;
 }
 
 
