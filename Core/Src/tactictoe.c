@@ -19,11 +19,13 @@
 
 #define TRNS_MAP_LEN 8
 
-#define MINIMAX_DEPTH 10
+#define MINIMAX_DEPTH 12
 
 typedef struct {
     uint8_t state[POS_ENCODING_SIZE];
     uint8_t moves;
+    int8_t score_x;
+    int8_t score_o;
 } TTT_StateEntry;
 
 const uint8_t TRANSFORMATION_MAPS[TRNS_MAP_LEN][TTT_NUM_CELL] = {
@@ -220,6 +222,31 @@ static void getCanonicalState(const TTT_BoardState* board_state, uint8_t* canoni
     }
 }
 
+// Comparison function needed for bsearch
+static int compareEncodedStates(const void* a, const void* b) {
+    const TTT_StateEntry* state_a = (const TTT_StateEntry*)a;
+    const TTT_StateEntry* state_b = (const TTT_StateEntry*)b;
+    return memcmp(state_a->state, state_b->state, POS_ENCODING_SIZE);
+}
+
+
+static TTT_StateEntry *searchEntry(const TTT_BoardState* board_state, uint8_t *transformIndex){
+
+    TTT_StateEntry searchkey;
+
+    getCanonicalState(board_state, searchkey.state, transformIndex);
+
+    TTT_StateEntry* foundEntry = bsearch(
+        &searchkey,                 // Key to search for
+        precalculatedMoves,         // Array to search in
+        precalculatedMoves_size,    // Number of elements in the array
+        sizeof(TTT_StateEntry),     // Size of each element
+        compareEncodedStates        // The comparison function
+    );
+
+    return foundEntry;
+}
+
 
 // From Wikipedia:
 //function alphabeta(node, depth, α, β, maximizingPlayer) is
@@ -251,8 +278,32 @@ static int8_t minimax(const TTT_BoardState *board, int8_t depth, int8_t alpha, i
     TTT_BoardState newBoard;
     TTT_Player nextPlayer = (player == TTT_PLAYER_X ? TTT_PLAYER_O : TTT_PLAYER_X);
 
-    if (depth == 0 || TTT_CheckWinner(board))
-        return depth * (TTT_CheckWinner(board) == TTT_PLAYER_X ? 1 : -1);
+    if (TTT_CheckWinner(board))
+        return (TTT_CheckWinner(board) == TTT_PLAYER_X ? 20 + depth : -20 - depth);
+
+    uint8_t transformIndex;
+    TTT_StateEntry *foundEntry = searchEntry(board, &transformIndex);
+
+    if (foundEntry != NULL){
+        if (player == TTT_PLAYER_X){
+            if (foundEntry->score_x != 0x7F)
+                return foundEntry->score_x + depth;
+            else
+                Error_Handler();
+        }
+        else {
+            if (foundEntry->score_o != 0x7F)
+                return foundEntry->score_o - depth;
+            else
+                Error_Handler();
+        }
+    }
+
+    if (depth == 0)
+        return 0;
+//    if (depth == 0 || TTT_CheckWinner(board))
+//        return depth * (TTT_CheckWinner(board) == TTT_PLAYER_X ? 1 : -1);
+
 
     if (player == TTT_PLAYER_X){
         value = INT8_MIN;
@@ -346,30 +397,14 @@ static void findBestMove(const TTT_BoardState *board, int8_t depth, int8_t alpha
 
 
 
-// Comparison function needed for bsearch
-static int compareEncodedStates(const void* a, const void* b) {
-    const TTT_StateEntry* state_a = (const TTT_StateEntry*)a;
-    const TTT_StateEntry* state_b = (const TTT_StateEntry*)b;
-    return memcmp(state_a->state, state_b->state, POS_ENCODING_SIZE);
-}
+
 
 
 uint8_t TTT_GetBestMove(const TTT_BoardState* board_state, TTT_Player player){
 
-    TTT_StateEntry searchkey;
-    uint8_t transformIndex;
     uint8_t bestMove = -1;  // Default return as -1 not found
-
-    getCanonicalState(board_state, searchkey.state, &transformIndex);
-
-    TTT_StateEntry* foundEntry = bsearch(
-        &searchkey,                 // Key to search for
-        precalculatedMoves,         // Array to search in
-        precalculatedMoves_size,    // Number of elements in the array
-        sizeof(TTT_StateEntry),     // Size of each element
-        compareEncodedStates        // The comparison function
-    );
-//    foundEntry = NULL;
+    uint8_t transformIndex;
+    TTT_StateEntry *foundEntry = searchEntry(board_state, &transformIndex);
 
     if (foundEntry == NULL){
         findBestMove(board_state, MINIMAX_DEPTH, INT8_MIN, INT8_MAX, player, &bestMove);
@@ -378,10 +413,11 @@ uint8_t TTT_GetBestMove(const TTT_BoardState* board_state, TTT_Player player){
         if (bestMove != 0x0F)
             bestMove = TRANSFORMATION_MAPS[transformIndex][bestMove];
         else {
-            // Entry found but no best move
-            // Shouldnt be possible but the way the precalculated moves is made,
-            // there was an oversight during optimisation of steps to winning
-            findBestMove(board_state, MINIMAX_DEPTH, INT8_MIN, INT8_MAX, player, &bestMove);
+//            // Entry found but no best move
+//            // Shouldnt be possible but the way the precalculated moves is made,
+//            // there was an oversight during optimisation of steps to winning
+//            findBestMove(board_state, MINIMAX_DEPTH, INT8_MIN, INT8_MAX, player, &bestMove);
+            Error_Handler();
         }
     }
 
