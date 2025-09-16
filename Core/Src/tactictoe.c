@@ -14,7 +14,6 @@
 #include "main.h"
 
 
-
 #define POS_ENCODING_SIZE 3
 #define POS_ENCODING_ARR_LEN 6
 
@@ -105,22 +104,22 @@ TTT_Player TTT_CheckWinner(const TTT_BoardState *board){
         for (int col = 0; col < TTT_NUM_ROW; col++){
 
             // Check for horizontal wins
-            if (game_board.grid[row][col] == 0){
+            if (board->grid[row][col] == 0){
                 x_not_win_hzt = 1;
                 o_not_win_hzt = 1;
-            } else if (game_board.grid[row][col] < 0){
+            } else if (board->grid[row][col] < 0){
                 x_not_win_hzt = 1;
-            } else if (game_board.grid[row][col] > 0){
+            } else if (board->grid[row][col] > 0){
                 o_not_win_hzt = 1;
             }
 
             // Check for horizontal wins (inverted row and col)
-            if (game_board.grid[col][row] == 0){
+            if (board->grid[col][row] == 0){
                 x_not_win_vrt = 1;
                 o_not_win_vrt = 1;
-            } else if (game_board.grid[col][row] <= 0){
+            } else if (board->grid[col][row] <= 0){
                 x_not_win_vrt = 1;
-            } else if (game_board.grid[col][row] > 0){
+            } else if (board->grid[col][row] > 0){
                 o_not_win_vrt = 1;
             }
         }
@@ -246,10 +245,9 @@ static void getCanonicalState(const TTT_BoardState* board_state, uint8_t* canoni
 //(* Initial call *)
 //alphabeta(origin, depth, −∞, +∞, TRUE)
 
-static int8_t minimax(const TTT_BoardState *board, int8_t depth, int8_t alpha, int8_t beta, TTT_Player player, uint8_t *bestMove){
+static int8_t minimax(const TTT_BoardState *board, int8_t depth, int8_t alpha, int8_t beta, TTT_Player player){
 
     int8_t value;
-    uint8_t bestNextMove;
     TTT_BoardState newBoard;
     TTT_Player nextPlayer = (player == TTT_PLAYER_X ? TTT_PLAYER_O : TTT_PLAYER_X);
 
@@ -263,10 +261,9 @@ static int8_t minimax(const TTT_BoardState *board, int8_t depth, int8_t alpha, i
                 // Copy the original board
                 newBoard = *board;
                 TTT_PlayMove(&newBoard, player, c);
-                int8_t newValue = minimax(&newBoard, depth-1, alpha, beta, nextPlayer, &bestNextMove);
+                int8_t newValue = minimax(&newBoard, depth-1, alpha, beta, nextPlayer);
                 if (newValue >= value){
                     value = newValue;
-                    *bestMove = c;
                 }
                 if (value >= beta)
                     break;              // (* β  cutoff *)
@@ -283,10 +280,9 @@ static int8_t minimax(const TTT_BoardState *board, int8_t depth, int8_t alpha, i
                 // Copy the original board
                 newBoard = *board;
                 TTT_PlayMove(&newBoard, player, c);
-                int8_t newValue = minimax(&newBoard, depth-1, alpha, beta, nextPlayer, &bestNextMove);
+                int8_t newValue = minimax(&newBoard, depth-1, alpha, beta, nextPlayer);
                 if (newValue <= value){
                     value = newValue;
-                    *bestMove = c;
                 }
                 if (value <= alpha)
                     break;              // (* α cutoff *)
@@ -297,6 +293,57 @@ static int8_t minimax(const TTT_BoardState *board, int8_t depth, int8_t alpha, i
         return value;
     }
 }
+
+
+static void findBestMove(const TTT_BoardState *board, int8_t depth, int8_t alpha, int8_t beta, TTT_Player player, uint8_t* bestMove){
+
+    int8_t value;
+    TTT_BoardState newBoard;
+    TTT_Player nextPlayer = (player == TTT_PLAYER_X ? TTT_PLAYER_O : TTT_PLAYER_X);
+    *bestMove = -1;
+
+    if (depth == 0 || TTT_CheckWinner(board))
+        return;
+
+    if (player == TTT_PLAYER_X){
+        value = INT8_MIN;
+        for (int c = 0; c < TTT_NUM_CELL; c++){
+            if (board->flat[c] == TTT_SYM_EMPTY){
+                // Copy the original board
+                newBoard = *board;
+                TTT_PlayMove(&newBoard, player, c);
+                int8_t newValue = minimax(&newBoard, depth-1, alpha, beta, nextPlayer);
+                if (newValue >= value){
+                    value = newValue;
+                    *bestMove = c;
+                }
+                if (value >= beta)
+                    break;              // (* β  cutoff *)
+                if (value > alpha)
+                    alpha = value;
+            }
+        }
+    } else {
+        value = INT8_MAX;
+        for (int c = 0; c < TTT_NUM_CELL; c++){
+            if (board->flat[c] == TTT_SYM_EMPTY){
+                // Copy the original board
+                newBoard = *board;
+                TTT_PlayMove(&newBoard, player, c);
+                int8_t newValue = minimax(&newBoard, depth-1, alpha, beta, nextPlayer);
+                if (newValue <= value){
+                    value = newValue;
+                    *bestMove = c;
+                }
+                if (value <= alpha)
+                    break;              // (* α cutoff *)
+                if (value < beta)
+                    beta = value;
+            }
+        }
+    }
+}
+
 
 
 // Comparison function needed for bsearch
@@ -322,9 +369,10 @@ uint8_t TTT_GetBestMove(const TTT_BoardState* board_state, TTT_Player player){
         sizeof(TTT_StateEntry),     // Size of each element
         compareEncodedStates        // The comparison function
     );
+//    foundEntry = NULL;
 
     if (foundEntry == NULL){
-        (void) minimax(board_state, MINIMAX_DEPTH, INT8_MIN, INT8_MAX, player, &bestMove);
+        findBestMove(board_state, MINIMAX_DEPTH, INT8_MIN, INT8_MAX, player, &bestMove);
     } else {
         bestMove = (foundEntry->moves >> (player == TTT_PLAYER_X ? 4 : 0)) & 0x0F;
         if (bestMove != 0x0F)
@@ -333,7 +381,7 @@ uint8_t TTT_GetBestMove(const TTT_BoardState* board_state, TTT_Player player){
             // Entry found but no best move
             // Shouldnt be possible but the way the precalculated moves is made,
             // there was an oversight during optimisation of steps to winning
-            (void) minimax(board_state, MINIMAX_DEPTH, INT8_MIN, INT8_MAX, player, &bestMove);
+            findBestMove(board_state, MINIMAX_DEPTH, INT8_MIN, INT8_MAX, player, &bestMove);
         }
     }
 

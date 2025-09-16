@@ -140,7 +140,7 @@ int main(void)
 
     if (player == TTT_PLAYER_O && winner == TTT_PLAYER_NONE){
         bestMove = TTT_GetBestMove(board_ptr, player);
-        HAL_Delay(200);
+        HAL_Delay(100);
         if (TTT_PlayMove(board_ptr, TTT_PLAYER_O, bestMove) == TTT_STATUS_OK){
             player = TTT_PLAYER_X;
         }
@@ -207,11 +207,7 @@ void gameLoop(uint32_t newButtonPress){
             if (newButtonPress & (UINT32_C(1) << c)){
                 if (TTT_PlayMove(board_ptr, player, c) == TTT_STATUS_OK){
 
-                    if (player == TTT_PLAYER_X){
-                        player = TTT_PLAYER_O;
-                    } else {
-                        player = TTT_PLAYER_X;
-                    }
+                    player = (player == TTT_PLAYER_X) ? TTT_PLAYER_O : TTT_PLAYER_X;
                     break;
                 }
             }
