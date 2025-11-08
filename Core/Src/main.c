@@ -36,13 +36,12 @@
 /* Private typedef -----------------------------------------------------------*/
 /* USER CODE BEGIN PTD */
 
-
-
-
 /* USER CODE END PTD */
 
 /* Private define ------------------------------------------------------------*/
 /* USER CODE BEGIN PD */
+
+const uint16_t BTN_HOLD_PERIOD = 100; // in 10ms
 
 /* USER CODE END PD */
 
@@ -66,16 +65,24 @@ void SystemClock_Config(void);
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
 TTT_BoardState* board_ptr;
+volatile TTT_Player playerAI = TTT_PLAYER_O;
 volatile TTT_Player player = TTT_PLAYER_X;
 volatile TTT_Player winner = TTT_PLAYER_NONE;
+
+
+volatile uint8_t aiMove = 0;
+volatile uint8_t aiMoveReady = 0;
+volatile uint8_t aiMoveRequest = 0;
+
+volatile uint8_t shadeEnabled = 1;
+
 
 tsl_user_status_t tsl_status;
 volatile uint8_t newTouchSample = 0;
 volatile uint8_t newUpdate = 0;
 
 uint32_t var = 0;
-const uint8_t BRIGHTNESS = 20;
-uint8_t isKeyPressed[SK6805_NUM_ROW*SK6805_NUM_COL] = {0};
+uint16_t isKeyPressed[SK6805_NUM_ROW*SK6805_NUM_COL] = {0};
 
 /* USER CODE END 0 */
 
@@ -125,7 +132,6 @@ int main(void)
 
 
   board_ptr = TTT_InitBoard();
-  uint8_t bestMove;
 
   /* USER CODE END 2 */
 
@@ -138,12 +144,15 @@ int main(void)
 
     /* USER CODE BEGIN 3 */
 
-    if (player == TTT_PLAYER_O && winner == TTT_PLAYER_NONE){
-        bestMove = TTT_GetBestMove(board_ptr, player);
+    if (aiMoveRequest == 1 && aiMoveReady == 0){
+        aiMove = TTT_GetBestMove(board_ptr, player);
         HAL_Delay(100);
-        if (TTT_PlayMove(board_ptr, TTT_PLAYER_O, bestMove) == TTT_STATUS_OK){
-            player = TTT_PLAYER_X;
-        }
+        aiMoveReady = 1;
+    }
+
+
+    if (player == TTT_PLAYER_O && winner == TTT_PLAYER_NONE){
+
     }
 
   }
@@ -186,10 +195,32 @@ void SystemClock_Config(void)
 
 /* USER CODE BEGIN 4 */
 
-void gameLoop(uint32_t newButtonPress){
+void gameLoop(uint32_t newButtonPress, uint32_t newButtonHold){
 
     winner = TTT_CheckWinner(board_ptr);
     static uint8_t displayWinner = 0;
+
+
+    if (newButtonHold) {
+
+
+        if (newButtonHold & (UINT32_C(1) << 0)){           // Player v Player Button
+            playerAI = TTT_PLAYER_NONE;
+        } else if (newButtonHold & (UINT32_C(1) << 3)){    // Player v AI Button
+            playerAI = TTT_PLAYER_O;
+        } else if (newButtonHold & (UINT32_C(1) << 6)){    // Swap Plaer Button
+            if (playerAI != TTT_PLAYER_NONE)
+                playerAI = (playerAI == TTT_PLAYER_X ? TTT_PLAYER_O : TTT_PLAYER_X);
+        } else {
+            shadeEnabled = !shadeEnabled;
+        }
+
+        displayWinner = 0;
+        TTT_InitBoard();
+        player = TTT_PLAYER_X;
+        return;
+    }
+
 
     if (winner){
         if (displayWinner == 0){
@@ -202,11 +233,26 @@ void gameLoop(uint32_t newButtonPress){
         return;
     }
 
-    if (player == TTT_PLAYER_X && newButtonPress){
+    if (player == playerAI)
+    {
+        if (aiMoveRequest == 0){
+            aiMoveRequest = 1;
+        }
+
+        else if (aiMoveReady == 1){
+            if (TTT_PlayMove(board_ptr, playerAI, aiMove) == TTT_STATUS_OK){
+                player = (player == TTT_PLAYER_X ? TTT_PLAYER_O : TTT_PLAYER_X);
+            }
+            aiMoveReady = 0;
+            aiMoveRequest = 0;
+        }
+        return;
+    }
+
+    if (player != playerAI && newButtonPress){
         for (int c = 0; c < TTT_NUM_CELL; c++){
             if (newButtonPress & (UINT32_C(1) << c)){
                 if (TTT_PlayMove(board_ptr, player, c) == TTT_STATUS_OK){
-
                     player = (player == TTT_PLAYER_X) ? TTT_PLAYER_O : TTT_PLAYER_X;
                     break;
                 }
@@ -223,17 +269,46 @@ uint32_t checkButtonPress(void){
     uint32_t newButtonPress = 0;
 
     for (int cell = 0; cell < SK6805_NUM_CELL ; cell++){
-        if (MyTKeysB[cell].p_Data->StateId == TSL_STATEID_DETECT && isKeyPressed[cell] == 0){
+
+        TSL_StateId_enum_T buttonState = MyTKeysB[cell].p_Data->StateId;
+
+        if (buttonState == TSL_STATEID_DETECT && isKeyPressed[cell] == 0){ // New button press detection
+
             isKeyPressed[cell] = 1;
+
             // Use bits to return the new button presses
             newButtonPress |= (UINT32_C(1) << cell);
 
-        } else if(MyTKeysB[cell].p_Data->StateId == TSL_STATEID_RELEASE){
+
+        } else if (buttonState == TSL_STATEID_DETECT && isKeyPressed[cell] >= 1){ // Button hold detection
+
+            if (isKeyPressed[cell] == UINT16_MAX){
+                isKeyPressed[cell] =  UINT16_MAX;
+            } else {
+                isKeyPressed[cell] += 1;
+            }
+
+        } else if (buttonState == TSL_STATEID_RELEASE){ // Button release detection
+
             isKeyPressed[cell] = 0;
+
         }
     }
 
     return newButtonPress;
+}
+
+
+uint32_t checkButtonHold(void){
+
+    uint32_t newButtonHold = 0;
+
+    for (int cell = 0; cell < SK6805_NUM_CELL ; cell++){
+        if (isKeyPressed[cell] == BTN_HOLD_PERIOD)
+            newButtonHold |= (UINT32_C(1) << cell);
+    }
+
+    return newButtonHold;
 }
 
 
@@ -250,15 +325,15 @@ void TTT_UpdateLED(){
     if (winner){
         for (int cell = 0; cell < 9; cell++){
             if (board_ptr->flat[cell] == TTT_SYM_EMPTY)
-                SK6805_SetCell(TTT_SYM_WIN, cell/3, cell%3, anim_counter, player);
+                SK6805_SetCell(TTT_SYM_WIN, cell/3, cell%3, anim_counter, player, shadeEnabled);
             else if (board_ptr->flat[cell] > 0)
-                SK6805_SetCell(TTT_SYM_X3, cell/3, cell%3, anim_counter, player);
+                SK6805_SetCell(TTT_SYM_X3, cell/3, cell%3, anim_counter, player, shadeEnabled);
             else
-                SK6805_SetCell(TTT_SYM_O3, cell/3, cell%3, anim_counter, player);
+                SK6805_SetCell(TTT_SYM_O3, cell/3, cell%3, anim_counter, player, shadeEnabled);
         }
     } else {
         for (int cell = 0; cell < 9; cell++){
-            SK6805_SetCell(board_ptr->flat[cell], cell/3, cell%3, anim_counter, player);
+            SK6805_SetCell(board_ptr->flat[cell], cell/3, cell%3, anim_counter, player, shadeEnabled);
         }
     }
 }
@@ -282,7 +357,8 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
             var++;
         } else {
             uint32_t newButtonPress = checkButtonPress();
-            gameLoop(newButtonPress);
+            uint32_t newButtonHold  = checkButtonHold();
+            gameLoop(newButtonPress, newButtonHold);
         }
     }
 }

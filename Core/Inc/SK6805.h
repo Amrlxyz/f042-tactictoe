@@ -42,7 +42,7 @@ typedef enum {
 
 void SK6805_Init(void);
 void SK6805_SetColour(uint8_t row, uint8_t index, uint8_t r, uint8_t g, uint8_t b);
-void SK6805_SetCell(TTT_Symbol sym, uint8_t row, uint8_t col, uint8_t anim_counter, TTT_Player turn);
+void SK6805_SetCell(TTT_Symbol sym, uint8_t row, uint8_t col, uint8_t anim_counter, TTT_Player turn, uint8_t shadeEnabled);
 HAL_StatusTypeDef SK6805_Update(void);
 
 void SK6805_Callback(TIM_HandleTypeDef *htim);

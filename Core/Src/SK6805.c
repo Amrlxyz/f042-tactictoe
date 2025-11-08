@@ -10,10 +10,14 @@
 #include "stm32f0xx_hal.h"
 #include "tim.h"
 
-
-
-#define SK6805_HI               29 // 0.6 us (0.6us / 1.25us * 60 = 29)
+// WS2812B
+#define SK6805_HI               44 // 0.6 us (0.6us / 1.25us * 60 = 29)
 #define SK6805_LO               14 // 0.3 us (0.3us / 1.25us * 60 = 14)
+
+// SK6805
+//#define SK6805_HI               29 // 0.6 us (0.6us / 1.25us * 60 = 29)
+//#define SK6805_LO               14 // 0.3 us (0.3us / 1.25us * 60 = 14)
+
 #define SK6805_RST_PERIOD       64 // 80 us
 #define SK6805_BITS_PER_LED     24 // Bit order: G7...G0 R7...R0 B7...B0
 #define SK6805_DMA_BUF_LEN      ((SK6805_BITS_PER_LED * SK6805_NUM_LED) + SK6805_RST_PERIOD * 2) // in bits
@@ -28,7 +32,8 @@ uint8_t             SK6805_DMA_BUF[SK6805_NUM_ROW][SK6805_DMA_BUF_LEN] = {0};
 volatile uint8_t    SK6805_DMA_COMPLETE_FLAG[SK6805_NUM_ROW] = {0};
 
 
-uint8_t SK6805_Brightness = 2;
+const uint8_t SK6805_Brightness = 2;
+const uint8_t BRIGHTNESS_SCALE_STEP = 4;
 
 
 void SK6805_Init(void){
@@ -49,7 +54,7 @@ void SK6805_SetColour(uint8_t row, uint8_t index, uint8_t r, uint8_t g, uint8_t 
 }
 
 
-void SK6805_SetCell(TTT_Symbol sym, uint8_t row, uint8_t col, uint8_t anim_counter, TTT_Player turn)
+void SK6805_SetCell(TTT_Symbol sym, uint8_t row, uint8_t col, uint8_t anim_counter, TTT_Player turn, uint8_t shadeEnabled)
 {
     uint8_t symbol_ptr;
     SK6805_Colours colour;
@@ -59,9 +64,9 @@ void SK6805_SetCell(TTT_Symbol sym, uint8_t row, uint8_t col, uint8_t anim_count
     {
     // X Symbol
     case TTT_SYM_X3:
-        base_brightness *= 5;
+        base_brightness *= BRIGHTNESS_SCALE_STEP;
     case TTT_SYM_X2:
-        base_brightness *= 5;
+        base_brightness *= BRIGHTNESS_SCALE_STEP;
         symbol_ptr = SK6805_SYM_X;
         colour = SK6805_COLOUR_RED;
         break;
@@ -75,9 +80,9 @@ void SK6805_SetCell(TTT_Symbol sym, uint8_t row, uint8_t col, uint8_t anim_count
 
     // O Symbol
     case TTT_SYM_O3:
-        base_brightness *= 5;
+        base_brightness *= BRIGHTNESS_SCALE_STEP;
     case TTT_SYM_O2:
-        base_brightness *= 5;
+        base_brightness *= BRIGHTNESS_SCALE_STEP;
         symbol_ptr = SK6805_SYM_O;
         colour = SK6805_COLOUR_GREEN;
         break;
@@ -95,7 +100,7 @@ void SK6805_SetCell(TTT_Symbol sym, uint8_t row, uint8_t col, uint8_t anim_count
         colour = SK6805_COLOUR_OFF;
         break;
     case TTT_SYM_WIN:
-        base_brightness *= 5;
+        base_brightness *= BRIGHTNESS_SCALE_STEP;
         symbol_ptr = SK6805_SYM_DOT >> anim_counter;
         colour = SK6805_COLOUR_WHITE;
         break;
@@ -106,6 +111,9 @@ void SK6805_SetCell(TTT_Symbol sym, uint8_t row, uint8_t col, uint8_t anim_count
 
     for (int i = 0; i < SK6805_NUM_LED_CELL; i++)
     {
+
+        if (!shadeEnabled)
+            base_brightness = SK6805_Brightness * BRIGHTNESS_SCALE_STEP * BRIGHTNESS_SCALE_STEP;
 
         uint8_t brightness = ((symbol_ptr >> i) & 0x01) * base_brightness;
         switch (colour)
