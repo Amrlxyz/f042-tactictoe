@@ -203,7 +203,6 @@ void gameLoop(uint32_t newButtonPress, uint32_t newButtonHold){
 
     if (newButtonHold) {
 
-
         if (newButtonHold & (UINT32_C(1) << 0)){           // Player v Player Button
             playerAI = TTT_PLAYER_NONE;
         } else if (newButtonHold & (UINT32_C(1) << 3)){    // Player v AI Button

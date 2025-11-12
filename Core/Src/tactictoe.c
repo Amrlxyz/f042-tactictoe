@@ -39,7 +39,27 @@ const uint8_t TRANSFORMATION_MAPS[TRNS_MAP_LEN][TTT_NUM_CELL] = {
     {8, 5, 2, 7, 4, 1, 6, 3, 0}, // 7: Flip Horizontally -> Rotate 270 CC (TR / BL Sym)
 };
 
+const uint8_t INVERSE_TRANSFORMATION_MAPS[TRNS_MAP_LEN][TTT_NUM_CELL] = {
+    {0, 1, 2, 3, 4, 5, 6, 7, 8}, // 0: Identity (inverse of itself)
+    {6, 3, 0, 7, 4, 1, 8, 5, 2}, // 1: Inverse of Rotate 90 CC = Rotate 270 CC
+    {8, 7, 6, 5, 4, 3, 2, 1, 0}, // 2: Inverse of Rotate 180 (inverse of itself)
+    {2, 5, 8, 1, 4, 7, 0, 3, 6}, // 3: Inverse of Rotate 270 CC = Rotate 90 CC
+    {2, 1, 0, 5, 4, 3, 8, 7, 6}, // 4: Inverse of H-flip (inverse of itself)
+    {0, 3, 6, 1, 4, 7, 2, 5, 8}, // 5: Inverse of TL/BR Sym (inverse of itself)
+    {6, 7, 8, 3, 4, 5, 0, 1, 2}, // 6: Inverse of V-flip (inverse of itself)
+    {8, 5, 2, 7, 4, 1, 6, 3, 0}, // 7: Inverse of TR/BL Sym (inverse of itself)
+};
+
 TTT_BoardState game_board;
+
+
+
+uint8_t             debug_prevStateCanonical[POS_ENCODING_SIZE];
+uint8_t             debug_transformIndex;
+volatile uint8_t    debug_score;
+volatile uint8_t    debug_bestMove;
+
+
 
 
 
@@ -119,7 +139,7 @@ TTT_Player TTT_CheckWinner(const TTT_BoardState *board){
             if (board->grid[col][row] == 0){
                 x_not_win_vrt = 1;
                 o_not_win_vrt = 1;
-            } else if (board->grid[col][row] <= 0){
+            } else if (board->grid[col][row] < 0){
                 x_not_win_vrt = 1;
             } else if (board->grid[col][row] > 0){
                 o_not_win_vrt = 1;
@@ -393,7 +413,11 @@ static void findBestMove(const TTT_BoardState *board, int8_t depth, int8_t alpha
             }
         }
     }
+
+    debug_score = value;
+    debug_bestMove = *bestMove;
 }
+
 
 
 
@@ -411,7 +435,7 @@ uint8_t TTT_GetBestMove(const TTT_BoardState* board_state, TTT_Player player){
     } else {
         bestMove = (foundEntry->moves >> (player == TTT_PLAYER_X ? 4 : 0)) & 0x0F;
         if (bestMove != 0x0F)
-            bestMove = TRANSFORMATION_MAPS[transformIndex][bestMove];
+            bestMove = INVERSE_TRANSFORMATION_MAPS[transformIndex][bestMove];
         else {
 //            // Entry found but no best move
 //            // Shouldnt be possible but the way the precalculated moves is made,
@@ -420,6 +444,9 @@ uint8_t TTT_GetBestMove(const TTT_BoardState* board_state, TTT_Player player){
             Error_Handler();
         }
     }
+
+
+    getCanonicalState(board_state, debug_prevStateCanonical, &debug_transformIndex);
 
     return bestMove;
 }
