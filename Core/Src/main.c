@@ -70,19 +70,27 @@ volatile TTT_Player player = TTT_PLAYER_X;
 volatile TTT_Player winner = TTT_PLAYER_NONE;
 
 
-volatile uint8_t aiMove = 0;
-volatile uint8_t aiMoveReady = 0;
-volatile uint8_t aiMoveRequest = 0;
+volatile uint32_t aiMove = 0;
+volatile uint32_t aiMoveReady = 0;
+volatile uint32_t aiMoveRequest = 0;
 
-volatile uint8_t shadeEnabled = 1;
+volatile uint32_t shadeEnabled = 1;
 
 
 tsl_user_status_t tsl_status;
-volatile uint8_t newTouchSample = 0;
-volatile uint8_t newUpdate = 0;
+
+
+volatile uint32_t newButtonPress = 0;
+volatile uint32_t newButtonHold = 0;
+volatile uint8_t  newButtonData = 0;
+
 
 uint32_t var = 0;
-uint16_t isKeyPressed[SK6805_NUM_ROW*SK6805_NUM_COL] = {0};
+uint32_t isKeyPressed[SK6805_NUM_ROW*SK6805_NUM_COL] = {0};
+
+
+void gameLoop(uint32_t newButtonPress, uint32_t newButtonHold);
+
 
 /* USER CODE END 0 */
 
@@ -150,9 +158,12 @@ int main(void)
         aiMoveReady = 1;
     }
 
-
-    if (player == TTT_PLAYER_O && winner == TTT_PLAYER_NONE){
-
+    if (newButtonData)
+    {
+        gameLoop(newButtonPress, newButtonHold);
+        newButtonPress = 0;
+        newButtonHold = 0;
+        newButtonData = 0;
     }
 
   }
@@ -239,9 +250,10 @@ void gameLoop(uint32_t newButtonPress, uint32_t newButtonHold){
         }
 
         else if (aiMoveReady == 1){
-            if (TTT_PlayMove(board_ptr, playerAI, aiMove) == TTT_STATUS_OK){
-                player = (player == TTT_PLAYER_X ? TTT_PLAYER_O : TTT_PLAYER_X);
+            if (TTT_PlayMove(board_ptr, playerAI, aiMove) != TTT_STATUS_OK){
+                Error_Handler();
             }
+            player = (player == TTT_PLAYER_X ? TTT_PLAYER_O : TTT_PLAYER_X);
             aiMoveReady = 0;
             aiMoveRequest = 0;
         }
@@ -355,9 +367,9 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
         if (tsl_status == TSL_USER_STATUS_BUSY){
             var++;
         } else {
-            uint32_t newButtonPress = checkButtonPress();
-            uint32_t newButtonHold  = checkButtonHold();
-            gameLoop(newButtonPress, newButtonHold);
+            newButtonPress = checkButtonPress();
+            newButtonHold  = checkButtonHold();
+            newButtonData = 1;
         }
     }
 }
