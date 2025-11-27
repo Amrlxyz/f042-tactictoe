@@ -284,45 +284,40 @@ static TTT_StateEntry *searchEntry(const TTT_BoardState* board_state, uint8_t *t
 //alphabeta(origin, depth, −∞, +∞, TRUE)
 
 
-static int32_t heuristicFx(const TTT_BoardState* board, int8_t depth){
+static int32_t heuristicFx(const TTT_BoardState* board, TTT_Player player, int8_t depth){
 
     TTT_Player winner = TTT_CheckWinner(board);
 
     if (winner == TTT_PLAYER_X){
-        return  MINIMAX_TERMINAL_SCORE;
+        return  MINIMAX_TERMINAL_SCORE + depth;
     } else if (winner == TTT_PLAYER_O){
-        return -MINIMAX_TERMINAL_SCORE;
+        return -MINIMAX_TERMINAL_SCORE - depth;
     }
 
-    int dia1_sum = 0;
-    int dia2_sum = 0;
-
-    for (int row = 0; row < TTT_NUM_ROW; row++){
-
-        int hor_sum = 0;
-        int ver_sum = 0;
-
-        for (int col = 0; col < TTT_NUM_COL; col++){
-
-            hor_sum += board->grid[row][col];
-            ver_sum += board->grid[col][row];
-        }
-
-        dia1_sum = board->grid[row][row];
-        dia2_sum = board->grid[row][2-row];
-
-        if (hor_sum == 5 || ver_sum == 5)
-            return  (MINIMAX_TERMINAL_SCORE + depth - 1);
-        else if (hor_sum == -5 || ver_sum == -5)
-            return -(MINIMAX_TERMINAL_SCORE + depth - 1);
-    }
-
-
-    if (dia1_sum == 5 || dia2_sum == 5)
-        return  (MINIMAX_TERMINAL_SCORE + depth - 1);
-    else if (dia1_sum == -5 || dia2_sum == -5)
-        return -(MINIMAX_TERMINAL_SCORE + depth - 1);
-
+//    int dia1_sum = board->grid[0][0] + board->grid[1][1] + board->grid[2][2];
+//    int dia2_sum = board->grid[0][2] + board->grid[1][1] + board->grid[2][0];
+//
+//    if ((dia1_sum == 5 || dia2_sum == 5) && player == TTT_PLAYER_X)
+//        return  (MINIMAX_TERMINAL_SCORE + depth - 1);
+//    else if ((dia1_sum == -5 || dia2_sum == -5) && player == TTT_PLAYER_O)
+//        return -(MINIMAX_TERMINAL_SCORE + depth - 1);
+//
+//    for (int row = 0; row < TTT_NUM_ROW; row++){
+//
+//        int hor_sum = 0;
+//        int ver_sum = 0;
+//
+//        for (int col = 0; col < TTT_NUM_COL; col++){
+//
+//            hor_sum += board->grid[row][col];
+//            ver_sum += board->grid[col][row];
+//        }
+//
+//        if ((hor_sum == 5 || ver_sum == 5) && player == TTT_PLAYER_X)
+//            return  (MINIMAX_TERMINAL_SCORE + depth - 1);
+//        else if ((hor_sum == -5 || ver_sum == -5) && player == TTT_PLAYER_O)
+//            return -(MINIMAX_TERMINAL_SCORE + depth - 1);
+//    }
 
     return 0;
 }
@@ -334,7 +329,7 @@ static int32_t minimax(const TTT_BoardState *board, int8_t depth, int8_t alpha, 
     TTT_BoardState newBoard;
     TTT_Player nextPlayer = (player == TTT_PLAYER_X ? TTT_PLAYER_O : TTT_PLAYER_X);
 
-    value = heuristicFx(board, depth);
+    value = heuristicFx(board, player, depth);
     if (value)
         return value;
 
@@ -427,10 +422,10 @@ static void findBestMove(const TTT_BoardState *board, int8_t depth, int8_t alpha
                     value = newValue;
                     *bestMove = c;
                 }
-                if (value >= beta)
-                    break;              // (* β  cutoff *)
-                if (value > alpha)
-                    alpha = value;
+//                if (value >= beta)
+//                    break;              // (* β  cutoff *)
+//                if (value > alpha)
+//                    alpha = value;
             }
         }
     } else {
@@ -445,10 +440,10 @@ static void findBestMove(const TTT_BoardState *board, int8_t depth, int8_t alpha
                     value = newValue;
                     *bestMove = c;
                 }
-                if (value <= alpha)
-                    break;              // (* α cutoff *)
-                if (value < beta)
-                    beta = value;
+//                if (value <= alpha)
+//                    break;              // (* α cutoff *)
+//                if (value < beta)
+//                    beta = value;
             }
         }
     }
