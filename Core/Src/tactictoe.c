@@ -13,13 +13,14 @@
 #include "tactictoe_states.h"
 #include "main.h"
 
+#define ENABLE_RANDOM 1
 
 #define POS_ENCODING_SIZE 3
 #define POS_ENCODING_ARR_LEN 6
 
 #define TRNS_MAP_LEN 8
 
-#define MINIMAX_DEPTH 14
+#define MINIMAX_DEPTH 12
 #define MINIMAX_TERMINAL_SCORE 20
 
 typedef struct {
@@ -410,6 +411,7 @@ static void findBestMove(const TTT_BoardState *board, int8_t depth, int8_t alpha
         return;
     }
 
+
     if (player == TTT_PLAYER_X){
         value = INT32_MIN;
         for (int c = 0; c < TTT_NUM_CELL; c++){
@@ -455,7 +457,7 @@ static void findBestMove(const TTT_BoardState *board, int8_t depth, int8_t alpha
 
 
 
-uint8_t TTT_GetBestMove(const TTT_BoardState* board_state, TTT_Player player){
+uint8_t TTT_GetBestMove(const TTT_BoardState* board_state, TTT_Player player, uint32_t randSeed){
 
     uint8_t bestMove = -1;  // Default return as -1 not found
     uint8_t transformIndex;
@@ -474,6 +476,38 @@ uint8_t TTT_GetBestMove(const TTT_BoardState* board_state, TTT_Player player){
 //            findBestMove(board_state, MINIMAX_DEPTH, INT8_MIN, INT8_MAX, player, &bestMove);
             Error_Handler();
         }
+    }
+
+
+    if (ENABLE_RANDOM) {
+
+        uint8_t symMoveList[9] = {0};
+        uint8_t symMoveIndex = 0;
+
+        TTT_BoardState bestMoveState = *board_state;
+        uint8_t        bestMoveStateCanonical[POS_ENCODING_SIZE] = {0};
+        uint8_t        txIndex;
+
+        TTT_PlayMove(&bestMoveState, player, bestMove);
+        getCanonicalState(&bestMoveState, bestMoveStateCanonical, &txIndex);
+
+
+        for (int c = 0; c < TTT_NUM_CELL; c++){
+            if (board_state->flat[c] == TTT_SYM_EMPTY){
+
+                TTT_BoardState otherState = *board_state;
+                uint8_t        otherStateCanonical[POS_ENCODING_SIZE] = {0};
+
+                // If the resulting canonical tate is the same as the best move state, store the move
+                TTT_PlayMove(&otherState, player, c);
+                getCanonicalState(&otherState, otherStateCanonical, &txIndex);
+
+                if (memcmp(bestMoveStateCanonical, otherStateCanonical, POS_ENCODING_SIZE) == 0)
+                    symMoveList[symMoveIndex++] = c;
+            }
+        }
+
+        bestMove = symMoveList[randSeed % symMoveIndex];
     }
 
 

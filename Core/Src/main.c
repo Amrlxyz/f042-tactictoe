@@ -18,6 +18,7 @@
 /* USER CODE END Header */
 /* Includes ------------------------------------------------------------------*/
 #include "main.h"
+#include "adc.h"
 #include "dma.h"
 #include "tim.h"
 #include "touchsensing.h"
@@ -84,6 +85,7 @@ volatile uint32_t newButtonPress = 0;
 volatile uint32_t newButtonHold = 0;
 volatile uint8_t  newButtonData = 0;
 
+volatile uint32_t randSeed;
 
 uint32_t var = 0;
 uint32_t isKeyPressed[SK6805_NUM_ROW*SK6805_NUM_COL] = {0};
@@ -130,10 +132,12 @@ int main(void)
   MX_TIM16_Init();
   MX_TIM2_Init();
   MX_TIM14_Init();
+  MX_ADC_Init();
   /* USER CODE BEGIN 2 */
 
   HAL_TIM_Base_Start_IT(&htim2);
   HAL_TIM_Base_Start_IT(&htim14);
+  HAL_ADC_Start(&hadc);
 
   tsl_user_Init();
   SK6805_Init();
@@ -153,7 +157,15 @@ int main(void)
     /* USER CODE BEGIN 3 */
 
     if (aiMoveRequest == 1 && aiMoveReady == 0){
-        aiMove = TTT_GetBestMove(board_ptr, player);
+
+        // Start ADC Conv
+        HAL_ADC_Start(&hadc);
+        // Poll ADC1 Perihperal & TimeOut = 1mSec
+        HAL_ADC_PollForConversion(&hadc, 1);
+        // Read The ADC Conversion Result & Map It To PWM DutyCycle
+        randSeed = HAL_ADC_GetValue(&hadc);
+
+        aiMove = TTT_GetBestMove(board_ptr, player, randSeed);
         HAL_Delay(100);
         aiMoveReady = 1;
     }
@@ -182,8 +194,10 @@ void SystemClock_Config(void)
   /** Initializes the RCC Oscillators according to the specified parameters
   * in the RCC_OscInitTypeDef structure.
   */
-  RCC_OscInitStruct.OscillatorType = RCC_OSCILLATORTYPE_HSI48;
+  RCC_OscInitStruct.OscillatorType = RCC_OSCILLATORTYPE_HSI14|RCC_OSCILLATORTYPE_HSI48;
   RCC_OscInitStruct.HSI48State = RCC_HSI48_ON;
+  RCC_OscInitStruct.HSI14State = RCC_HSI14_ON;
+  RCC_OscInitStruct.HSI14CalibrationValue = 16;
   RCC_OscInitStruct.PLL.PLLState = RCC_PLL_NONE;
   if (HAL_RCC_OscConfig(&RCC_OscInitStruct) != HAL_OK)
   {
