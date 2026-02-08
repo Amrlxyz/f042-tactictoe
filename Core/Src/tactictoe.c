@@ -20,7 +20,7 @@
 
 #define TRNS_MAP_LEN 8
 
-#define MINIMAX_DEPTH 12
+#define MINIMAX_DEPTH 14
 #define MINIMAX_TERMINAL_SCORE 20
 
 typedef struct {
